@@ -11,6 +11,9 @@
 'use strict';
 
 require('../src/content.js');
+require('../src/content-more-items.js');
+require('../src/content-more-meta.js');
+require('../src/merge-content.js');
 var E = require('../src/engine.js');
 var C = global.RCE_CONTENT;
 
@@ -352,7 +355,84 @@ ok(zero.strikePower > 0, 'but a strike is still worth a block');
 ok(E.workBudget(C.works[0], 0.1) === Math.round(C.works[0].cost * 0.6), 'budgets clamp at the bottom');
 ok(E.workBudget(C.works[0], 99) === Math.round(C.works[0].cost * 2.5), 'and at the top');
 
-/* ------------------------------------------------------------------ */
+/* ------------------------------------------------------- the firehose */
+
+describe('Bulk buying');
+
+var bulk = fresh(3040);
+var appId = C.apprentices[0].id; // apprentices are uncapped, so ten is always legal
+bulk.stone = 1e12;
+var a0 = bulk.apprentices[appId] || 0;
+var one = E.canBuy(bulk, 'apprentices', appId);
+var ten = E.buyN(bulk, 'apprentices', appId, 10);
+ok(ten.ok && ten.bought === 10, 'bulk ten buys exactly ten levels when the yard can pay', ten.bought + ' bought');
+ok((bulk.apprentices[appId] || 0) === a0 + 10, 'and lands ten levels higher');
+
+var walk = 0;
+var probe = fresh(3041);
+probe.stone = 1e12;
+for (var bi = 0; bi < 10; bi++) {
+  var step = E.canBuy(probe, 'apprentices', appId);
+  walk += step.cost;
+  probe.stone -= step.cost;
+  probe.apprentices[appId] = (probe.apprentices[appId] || 0) + 1;
+}
+ok(ten.cost === walk, 'and charges exactly the sum of the ten prices it stepped through', ten.cost + ' vs ' + walk);
+ok(ten.cost > one.cost * 10, 'which is more than ten times the first price, because growth compounds');
+
+var poor = fresh(3042);
+poor.stone = E.canBuy(poor, 'apprentices', appId).cost + 1;
+var partial = E.buyN(poor, 'apprentices', appId, 10);
+ok(partial.bought === 1, 'a thin yard buys what it can afford and stops', partial.bought + ' bought');
+ok(poor.stone >= 0, 'without ever going negative');
+
+var cappedRune = C.runes[0];
+var cappedState = fresh(3047);
+cappedState.stone = 1e12;
+var cappedBuy = E.buyN(cappedState, 'runes', cappedRune.id, 10);
+ok(cappedBuy.bought === cappedRune.max, 'a capped rune stops at its cap, however rich the yard', cappedBuy.bought + ' of ' + cappedRune.max);
+ok(!E.canBuy(cappedState, 'runes', cappedRune.id).ok, 'and then refuses further levels');
+
+describe('The runestone tree');
+
+var node = null;
+for (var ni = 0; ni < C.meta.length; ni++) {
+  if (!C.meta[ni].max || C.meta[ni].max > 1) { node = C.meta[ni]; break; }
+}
+var tree = fresh(3043);
+tree.runes = 500;
+var m0 = E.metaEffects(tree);
+var price0 = E.metaPrice(node, 0);
+var bought = E.buyMeta(tree, node.id);
+ok(bought.ok, 'a node can be bought with runestones in hand (' + node.name + ')');
+ok(tree.runes === 500 - price0, 'and the runestones are actually spent');
+ok((tree.meta[node.id] || 0) === 1, 'and the level is recorded on the age');
+ok(JSON.stringify(E.metaEffects(tree)) !== JSON.stringify(m0), 'and the tree effect changes the numbers');
+ok(E.metaPrice(node, 1) > price0, 'the next level of a node costs more than the last');
+ok(near(E.metaPrice(node, 2), price0 * Math.pow(E.CHECK.metaGrowth, 2), 1e-6), 'compounding at the stated growth');
+
+var maxNode = null;
+for (var mi = 0; mi < C.meta.length; mi++) if (C.meta[mi].max === 1) maxNode = C.meta[mi];
+if (maxNode) {
+  var capped = fresh(3044);
+  capped.runes = 1e6;
+  ok(E.buyMeta(capped, maxNode.id).ok, 'a single-level node can be bought once');
+  ok(!E.buyMeta(capped, maxNode.id).ok, 'and refuses a second level');
+}
+
+var broke = fresh(3045);
+broke.runes = 0;
+ok(!E.buyMeta(broke, node.id).ok, 'an empty rune purse buys nothing');
+ok(broke.runes === 0, 'and stays empty');
+
+var seed = fresh(3046);
+seed.runes = 1e6;
+var first = null;
+for (var si = 0; si < C.meta.length; si++) {
+  if (C.meta[si].effect.kind === 'startStone') { first = C.meta[si]; break; }
+}
+E.buyMeta(seed, first.id);
+ok(E.metaEffects(seed).startStone > 0, 'the opening levy raises the stone a new age starts with');
 
 console.log('\n' + (failures.length ? '\u2717 ' + failures.length + ' failed, ' : '\u2713 all ') + pass + ' checks held');
 if (failures.length) {

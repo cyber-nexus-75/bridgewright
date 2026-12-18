@@ -14,7 +14,15 @@
  */
 'use strict';
 
-require('../src/content.js');
+// load the content and its packs the same way the page does
+['content', 'content-more-items', 'content-more-meta', 'achievements', 'merge-content'].forEach(function (f) {
+  try {
+    require('../src/' + f + '.js');
+  } catch (e) {
+    /* a pack that is not in this build is not an error */
+  }
+});
+
 var E = require('../src/engine.js');
 var C = global.RCE_CONTENT;
 
@@ -93,10 +101,11 @@ function run(opts) {
     if (state.t >= nextBuy) {
       nextBuy = state.t + 0.5;
       var saving = state.stone >= spanCost * 0.4;
-      if (!saving) {
-        var pick = cheapest(state, ['apprentices', 'tools']);
-        if (pick) E.buy(state, pick.kind, pick.id);
-      }
+      // a person saving for a span still buys anything small enough not to matter
+      var small = state.stone * 0.04;
+      var pick = cheapest(state, ['runes', 'apprentices', 'tools']);
+      if (pick && (!saving || pick.cost <= small)) E.buy(state, pick.kind, pick.id);
+      else if (!pick) E.strike(state); // nothing to buy: hit the stone
     }
 
     if (span && state.stone >= spanCost) {

@@ -88,15 +88,64 @@ for the next span, striking only for two minutes):
 
 | | |
 |---|---|
-| first span | 3.0 min |
-| five spans | 13.4 min |
-| ten spans / far shore | 29 min |
-| age 2, 3, 4, 5 | ~17, ~12, ~10, ~8 min |
+| first span | 2.9 min |
+| five spans | 11.5 min |
+| ten spans / far shore | 23.5 min |
+| age 2 / 3 / 4 | ~12 / ~9 / ~7 min |
+
+The firehose was audited separately, with `tools/cadence.js` counting *every*
+purchase and every pause, because "lots of upgrades" is a claim about gaps and not
+about card count:
+
+| | before the packs | after |
+|---|---|---|
+| purchasable cards | 16 | 62 (+30 rites, +12 tree nodes) |
+| purchases in 20 minutes | ~40 | 264 (13/min) |
+| minutes with nothing affordable | 12 of 20 | **0 of 20** |
+| longest drought | 43.5 s | 35 s |
+
+Every one of the remaining pauses ends on a span purchase, which means the shop
+never ran dry — the bot was saving. That distinction is the whole point: a drought
+that ends because you finished something is a goal; a drought that ends because
+you finally afforded *anything* is a wall.
 
 The cost ladder was set from the measured income curve rather than invented: each
 span costs roughly two minutes of what the quarry was producing at the point it
 was expected to be affordable. Age one is deliberately long, because age one is
 the only time the crossing is unknown.
+
+## Why the tree lives on runestones, not on a second currency
+
+Twice during this build a moonstone currency was added — a mid-prestige grind
+layer between stone and runestones — and twice it was deleted, both times for the
+same measured reason: it slowed the first ten minutes without adding a decision.
+The gap between "I cannot afford the next span" and "I have crossed and I am
+buying a seed" was better filled by *volume of small things* than by a second
+number to farm. So runestones do double duty: each is +8% forever, and each is a
+currency spent in a twelve-node tree. Prestige now has a **verb** (choose a seed)
+instead of only a **rate** (get richer).
+
+The tree's job is to make the second age *open* differently rather than merely
+run faster: a levy that puts stone in the yard before the first strike, goblins
+already hired at dawn, and — with the clipboard — a quarry that buys the cheapest
+affordable card by itself. A developed tree opens an age with twenty-nine
+purchases in the first seconds.
+
+## What the firehose broke, and how
+
+The audit found a real defect, not just a pacing smell: **apprentice cost growth
+silently defaulted to 1.15 for every tier**, because the packs supplied no
+`growth` and the engine had a fallback. Twelve apprentices therefore shared one
+curve and the late ones were arithmetic junk. The ladder now sets an explicit
+`growth` per apprentice (1.12 to 1.16, tighter as they get dearer), and the tests
+assert compounding at the stated rate rather than at the fallback.
+
+The other defect was mine, caught by the jsdom test: the tree rendered a `.node`
+inside a `.node`, so a twelve-node tree reported twenty-four nodes and the nested
+card swallowed its own click. And the shared shop refresh assumed every row had a
+count and a cost element, which the tree rows do not — the first render of the
+tree page threw. Both are structural failures a browser would also have shown,
+which is the argument for the smoke test running the real page.
 
 ## What the tests caught
 
@@ -123,3 +172,5 @@ the only time the crossing is unknown.
   published times are the floor for someone reading every codex entry.
 - Numbers stay in the thousands-to-millions for age one. That is a consequence of
   one currency and a measured ladder; later ages inflate with runestones.
+- The bot cannot tell you whether the *prose* is funny, only that it renders and
+  that a rite's text matches the number that fired it.

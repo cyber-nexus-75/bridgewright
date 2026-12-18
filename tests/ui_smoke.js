@@ -23,9 +23,22 @@ try {
 var JSDOM = jsdom.JSDOM;
 var root = path.join(__dirname, '..');
 var html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-var scripts = ['src/content.js', 'src/engine.js', 'src/ui.js'].map(function (f) {
-  return fs.readFileSync(path.join(root, f), 'utf8');
-});
+var order = [
+  'src/content.js',
+  'src/content-more-items.js',
+  'src/content-more-meta.js',
+  'src/achievements.js',
+  'src/merge-content.js',
+  'src/engine.js',
+  'src/ui.js',
+];
+var scripts = order
+  .filter(function (f) {
+    return fs.existsSync(path.join(root, f));
+  })
+  .map(function (f) {
+    return fs.readFileSync(path.join(root, f), 'utf8');
+  });
 
 var pass = 0;
 var failures = [];
@@ -76,7 +89,9 @@ function click(doc, sel) {
   el.dispatchEvent(new doc.defaultView.MouseEvent('click', { bubbles: true }));
 }
 
-require('../src/content.js');
+['../src/content.js', '../src/content-more-items.js', '../src/content-more-meta.js', '../src/achievements.js', '../src/merge-content.js'].forEach(function (f) {
+  if (fs.existsSync(path.join(__dirname, f))) require(f);
+});
 var E = require('../src/engine.js');
 var C = global.RCE_CONTENT;
 
@@ -204,6 +219,63 @@ function survey(w) {
   ok(text(bdoc, '#paddy-line').length > 10, 'Paddy reports back');
   ok(bdoc.querySelector('#dig').disabled, 'and is busy digging');
   ok(b.errors.length === 0, 'no uncaught errors in the span flow', b.errors.join('; '));
+
+  /* ---------------------------------------------------------------- */
+
+  console.log('\nThe firehose: bulk buying, runes, rites and the tree');
+
+  var flood = E.createState(21);
+  flood.stone = 1e9;
+  flood.runes = 25;
+  flood.lastSave = Date.now();
+  var f = await boot(E.save(flood));
+  var fdoc = f.doc;
+
+  var tabCount = fdoc.querySelectorAll('#tabs button').length;
+  ok(tabCount === 7, 'there are seven tabs (' + tabCount + ')');
+
+  click(fdoc, '#tabs button[data-tab="runes"]');
+  var runeRows = fdoc.querySelectorAll('#shop .item');
+  ok(runeRows.length === C.runes.length, 'the rune track lists all ' + C.runes.length + ' runes');
+  ok(!!fdoc.querySelector('#shop .bulk'), 'and the bulk control is there');
+
+  click(fdoc, '#shop .bulk [data-bulk="10"]');
+  ok(fdoc.querySelector('#shop .bulk [data-bulk="10"]').classList.contains('on'), 'bulk ten is selected');
+  click(fdoc, '#shop .item');
+  await wait(200);
+  ok(/^\u00d7[1-9]/.test(fdoc.querySelector('#shop .item .count').textContent),
+    'bulk ten buys several levels in one click (' + fdoc.querySelector('#shop .item .count').textContent + ')');
+
+  click(fdoc, '#tabs button[data-tab="rites"]');
+  var rites = fdoc.querySelectorAll('#shop .rite');
+  ok(rites.length === C.achievements.length, 'the rites page lists all ' + C.achievements.length + ' of them');
+  ok(fdoc.querySelectorAll('#shop .rite.locked').length > 0, 'and most are still unearned');
+
+  click(fdoc, '#tabs button[data-tab="meta"]');
+  var nodes = fdoc.querySelectorAll('#shop .node');
+  ok(nodes.length === C.meta.length, 'the runestone tree lists every node');
+  ok(text(fdoc, '#shop .item .name').indexOf('Runestones: 25') !== -1, 'and shows the runes in hand');
+
+  // buy the cheapest affordable node and check the runes went down
+  var bought = null;
+  nodes.forEach(function (n) {
+    if (!bought && !n.classList.contains('maxed') && n.classList.contains('afford')) bought = n;
+  });
+  ok(!!bought, 'at least one node is affordable with 25 runes');
+  bought.dispatchEvent(new f.win.MouseEvent('click', { bubbles: true }));
+  await wait(200);
+  ok(parseFloat(text(fdoc, '#runes')) < 25, 'buying a node spends runestones (' + text(fdoc, '#runes') + ')');
+
+  var autoNode = null;
+  fdoc.querySelectorAll('#shop .node').forEach(function (n) {
+    if (n.textContent.indexOf('by itself') !== -1) autoNode = n;
+  });
+  if (autoNode) {
+    autoNode.dispatchEvent(new f.win.MouseEvent('click', { bubbles: true }));
+    await wait(250);
+    ok(text(fdoc, '#auto-state') === 'self-buying', 'the auto-buyer switches the quarry to self-buying');
+  }
+  ok(f.errors.length === 0, 'no uncaught errors in the firehose tabs', f.errors.join('; '));
 
   /* ---------------------------------------------------------------- */
 

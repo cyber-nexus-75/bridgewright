@@ -94,6 +94,9 @@
           <button data-tab="spans" class="on">Spans</button>
           <button data-tab="apprentices">Apprentices</button>
           <button data-tab="tools">Tools</button>
+          <button data-tab="runes">Runes</button>
+          <button data-tab="rites">Rites</button>
+          <button data-tab="meta">Runestones</button>
           <button data-tab="codex">Codex</button>
         </nav>
         <div class="panel-body"><div class="shop" id="shop"></div></div>
@@ -110,6 +113,8 @@
           <div class="stat"><span>apprentices</span><b id="apps">0</b></div>
           <div class="stat"><span>multiplier</span><b id="mult">1.00&times;</b></div>
           <div class="stat"><span>runes to cross</span><b id="runes-next">-</b></div>
+          <div class="stat"><span>rites kept</span><b id="rites-count">0</b></div>
+          <div class="stat"><span>the quarry</span><b id="auto-state">manual</b></div>
         </div>
       </section>
       <section class="panel" style="flex:1">
@@ -125,6 +130,10 @@
 <div id="toasts"></div>
 
 <script src="src/content.js"></script>
+<script src="src/content-more-items.js"></script>
+<script src="src/content-more-meta.js"></script>
+<script src="src/achievements.js"></script>
+<script src="src/merge-content.js"></script>
 <script src="src/engine.js"></script>
 <script src="src/ui.js"></script>
 </body>

@@ -2,8 +2,10 @@
 
 A fantasy clicker about raising one impossible bridge across a rift, one span at
 a time. Strike stone with a mallet, hire goblins and clay golems to carry it,
-and spend it on the ten spans that get the crossing to the far shore. Every span
-is a load test, every load test gets a grade, and every grade is permanent.
+carve runes into the tools, and spend it all on the ten spans that get the
+crossing to the far shore. Every span is a load test, every load test gets a
+grade, every grade is permanent, and the runestones you earn by grading well
+buy a tree that makes the next age open faster.
 
 Dedicated to Matt — a real civil engineer — and to Paddy, who supervised.
 
@@ -21,6 +23,7 @@ STRIKE ──▶ stone ──▶ apprentices ──▶ more stone
                                     ten spans ──▶ grades ──▶ +% forever
                                                        │
                                                   runestones ──▶ next age
+                                                       └──▶ the tree ──▶ seeds
 ```
 
 - **Strike the stone.** Every blow is a block. Keep striking and the work finds a
@@ -51,6 +54,32 @@ STRIKE ──▶ stone ──▶ apprentices ──▶ more stone
 - **Cross the Rift** when the bridge touches the far shore: two runestones plus
   one for every span you graded A or better, each worth **+8% forever**. Grading
   well is literally what the next age is built on.
+- **The runestone tree** spends those runestones on twelve permanent nodes:
+  a levy that hands a new age a starting purse, apprentices already hired on the
+  first morning, load paths and signing hands that raise everything, trade terms
+  that cut every price, a rhythm line that stretches the combo, a hurry for
+  Paddy, a kickback clause on spans, and a **clipboard** that lets the quarry buy
+  the cheapest affordable thing by itself so the numbers never stall while you
+  read the codex.
+
+## The firehose
+
+The brief was *upgrades that keep coming*. So the shop is 62 cards deep —
+20 apprentices, 20 tools, 10 runes carved into the tools, and the 12 tree nodes —
+plus ten spans, and it is built so the ledger never closes:
+
+- **Bulk buying.** ×1 / ×10 / max, one click. Buying ten steps through ten real
+  prices, so growth still compounds; the button stops at a card's cap.
+- **Runes** are the cheap layer. Ten of them, 60 stone to 200,000, each capped at
+  3–5 levels, so there is always something small to buy in the first minute of an
+  age and always something silly to finish.
+- **Rites** — thirty of them, earned without shopping (first blood, a thousand
+  blows, a span at A+, Paddy's tenth dig). Each is a small permanent bonus and
+  each one shows up in the codex when it lands.
+- Measured over a 20-minute age with a bot that reads no prose: **264 purchases**,
+  about **13 a minute**, **zero** minutes with nothing affordable, and the longest
+  pause **35 seconds** — which is the bot saving for a span, not the shop running
+  dry.
 
 Keyboard: **space** strikes, **P** sends Paddy digging, **H** help, **Esc** closes
 a sheet.
@@ -75,15 +104,18 @@ with or endorsed by anybody.
 ## Check it
 
 ```sh
-./check.sh                # 329 engine invariants + 62 UI checks (npm install for jsdom)
+./check.sh                # 420 engine invariants + 75 UI checks (npm install for jsdom)
 ./check.sh playtest       # pacing, from a deliberately dumb bot
 ./check.sh playtest 60 --curve   # and the growth curve every two minutes
 ```
 
 The engine is a pure state machine with no DOM and no clock, so it tests
-headlessly. The UI test boots the real page in jsdom and plays it: strike, hire,
-open a span, match the survey, raise it, read the ledger, dig with Paddy, cross
-the rift, export and import a save.
+headlessly. The 420 engine checks include the promises the shop makes: bulk ten
+charges the sum of ten real prices, a capped card stops at its cap, a tree node
+spends its runestones and the next level costs more. The UI test boots the real
+page in jsdom and plays it: strike, hire, bulk-buy, read the rites, open a span,
+match the survey, raise it, read the ledger, dig with Paddy, buy a tree node,
+watch the auto-buyer take over, cross the rift, export and import a save.
 
 Pacing from the bot (it buys the cheapest thing every half second, saves for the
 next span, and strikes only for the first two minutes — a person reading the
@@ -91,26 +123,34 @@ prose is slower):
 
 | Age 1 | time |
 |---|---|
-| 10 stone/second | 0.7 m |
-| The First Plank | 3.0 m |
-| five spans | 13.4 m |
-| 1,000 stone/second | 8.0 m |
-| The Far Shore, reached | 29 m |
-| 1,000,000 stone/second | 27.9 m |
+| 10 stone/second | 0.5 m |
+| The First Plank | 2.9 m |
+| five spans | 11.5 m |
+| 1,000 stone/second | 7.7 m |
+| The Far Shore, reached | 23.5 m |
+| 1,000,000 stone/second | 22.6 m |
 
-Then ages two onward take about 17, 12, 10, 8 and 6 minutes as runestones stack.
+Then ages two, three and four land at about 12, 9 and 7 minutes as runestones and
+the tree stack — and a developed tree opens a new age with a purse, apprentices
+already hired and a dozen things instantly affordable.
 
 ## Layout
 
 ```
 index.html          the page; classic script tags so file:// works
-src/content.js      every name, whisper, survey and codex entry
-src/engine.js       the simulation: strikes, rhythm, apprentices, spans, ages
+src/content.js      every name, whisper, survey and span
+src/content-more-items.js   apprentices 11-20, tools 11-20, the ten runes
+src/content-more-meta.js    the thirty rites and the twelve tree nodes
+src/achievements.js         measures an age and awards the rites
+src/merge-content.js        folds the packs into one content object
+src/engine.js       the simulation: strikes, rhythm, spans, ages, the tree
 src/ui.js           the strike, the rhythm bar, the drawing, the sheets
 src/style.css       moonlit stone
 tests/run_tests.js  engine invariants (no dependencies)
 tests/ui_smoke.js   the real page in jsdom, played like a person
+tests/test_achievements.js  the rites fire when they say they do
 tools/playtest.js   headless bot: pacing and growth curves
+tools/cadence.js    the firehose audit: purchases per minute, every drought
 check.sh            test / playtest / serve
 DESIGN.md           why it is shaped like this
 ```

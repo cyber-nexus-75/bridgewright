@@ -204,6 +204,9 @@
     btn.disabled = !ready;
     btn.textContent = ready ? 'CROSS THE RIFT (+' + E.runesFrom(state) + ')' : 'CROSS THE RIFT';
     q('runes-next').textContent = ready ? '+' + E.runesFrom(state) : 'not yet';
+    var d0 = E.derive(state);
+    var autoEl = q('auto-state');
+    if (autoEl) autoEl.textContent = d0.autoBuy ? 'self-buying' : 'manual';
   }
 
   function renderStrike() {
@@ -359,6 +362,31 @@
 
   /* ------------------------------------------------------------------ shop */
 
+  function bulkMode() {
+    return state.flags.bulk || '1';
+  }
+
+  function bulkCount() {
+    var m = bulkMode();
+    return m === 'max' ? 9999 : parseInt(m, 10);
+  }
+
+  function bulkBar() {
+    var wrap = document.createElement('div');
+    wrap.className = 'bulk';
+    wrap.innerHTML = '<span>buy</span>' +
+      ['1', '10', 'max'].map(function (m) {
+        return '<button data-bulk="' + m + '" class="' + (bulkMode() === m ? 'on' : '') + '">\u00d7' + m + '</button>';
+      }).join('');
+    wrap.querySelectorAll('[data-bulk]').forEach(function (b) {
+      b.onclick = function () {
+        state.flags.bulk = b.dataset.bulk;
+        buildShop(builtTab, true);
+      };
+    });
+    return wrap;
+  }
+
   function buildShop(name, force) {
     if (!force && builtTab === name) return;
     builtTab = name;
@@ -374,8 +402,17 @@
       buildCodex(host);
       return;
     }
+    if (name === 'rites') {
+      buildRites(host);
+      return;
+    }
+    if (name === 'meta') {
+      buildMeta(host);
+      return;
+    }
 
-    var list = C[name];
+    host.appendChild(bulkBar());
+    var list = C[name] || [];
     list.forEach(function (item) {
       var el = document.createElement('button');
       el.type = 'button';
@@ -386,7 +423,7 @@
         '<div class="blurb">' + item.blurb + '</div>' +
         '<div class="effect">' + effectText(item, name) + '</div>';
       el.onclick = function () {
-        if (E.buy(state, name, item.id).ok) {
+        if (E.buyN(state, name, item.id, bulkCount()).ok) {
           if (name === 'apprentices' && !state.flags.firstApprentice) {
             state.flags.firstApprentice = true;
             E.pushLog(state, C.hints.firstApprentice, 'info');
@@ -401,6 +438,12 @@
 
   function effectText(item, kind) {
     if (item.effect === 'rhythm') return 'rhythm holds longer';
+    if (kind === 'runes' && item.mult) {
+      var names0 = { click: 'per strike', stone: 'stone/sec', auto: 'idle strikes', all: 'everything' };
+      var out0 = [];
+      for (var k0 in item.mult) out0.push('+' + Math.round((item.mult[k0] - 1) * 100) + '% ' + names0[k0]);
+      return out0.join('  \u00b7  ') + (item.max && item.max > 1 ? '  per level' : '');
+    }
     if (kind === 'apprentices') return '+' + trim(String(item.rate)) + ' stone/sec each';
     if (!item.mult) return '';
     var names = { click: 'per strike', stone: 'stone/sec', all: 'everything' };
@@ -411,8 +454,9 @@
 
   function renderShop() {
     rows.forEach(function (row) {
+      if (!row.countEl || row.kind === 'meta') return; // the tree refreshes itself
       var chk = E.canBuy(state, row.kind, row.id);
-      var lv = state[row.kind][row.id] || 0;
+      var lv = state[E.mapName(row.kind)][row.id] || 0;
       row.countEl.textContent = lv > 0 ? '\u00d7' + lv : '';
       row.costEl.innerHTML = chk.item.max && lv >= chk.item.max
         ? 'maxed<small>stone</small>'
@@ -422,6 +466,117 @@
       row.el.disabled = !chk.ok;
     });
     if (tab === 'spans') updateSpanCards();
+    if (tab === 'meta') renderMetaRows();
+    if (tab === 'rites') renderRiteRows();
+  }
+
+  /* ----------------------------------------------------------------- rites */
+
+  function buildRites(host) {
+    var list = C.achievements || [];
+    if (!list.length) {
+      host.innerHTML = '<div class="item"><div class="blurb">No rites recorded in this build.</div></div>';
+      return;
+    }
+    list.forEach(function (a) {
+      var done = !!(state.flags.achieved || {})[a.id];
+      var el = document.createElement('div');
+      el.className = 'rite ' + (done ? 'done' : 'locked');
+      el.innerHTML =
+        '<div class="name">' + (done ? '\u2713 ' : '') + a.name + '</div>' +
+        '<div class="bonus">+' + (a.bonus * 100).toFixed(1) + '%</div>' +
+        '<div class="text">' + a.text + (done ? '' : ' <span style="opacity:.7">\u2014 ' + checkText(a) + '</span>') + '</div>';
+      host.appendChild(el);
+    });
+  }
+
+  function checkText(a) {
+    var v = a.at;
+    var kind = a.kind;
+    if (kind === 'works') return 'raise all ten spans in one age';
+    var map = {
+      strikes: 'strike ' + fmt(v) + ' times',
+      stone: fmt(v) + ' stone in total',
+      apprentices: 'hire ' + v + ' kinds of apprentice',
+      tools: 'own ' + v + ' kinds of tool',
+      spans: v + ' spans in one age',
+      spansTotal: fmt(v) + ' spans ever',
+      age: 'reach age ' + v,
+      gradeA: fmt(v) + ' spans graded A or better',
+      runes: fmt(v) + ' runestones',
+      digs: 'dig ' + v + ' times',
+    };
+    return map[kind] || kind;
+  }
+
+  function renderRiteRows() {
+    var done = Object.keys(state.flags.achieved || {}).length;
+    var host = q('rites-count');
+    if (host) host.textContent = done + ' / ' + (C.achievements || []).length;
+  }
+
+  /* ------------------------------------------------------------ runestones */
+
+  function effectLine(node) {
+    var e = node.effect || {};
+    var v = e.value;
+    if (e.kind === 'startStone') return '+' + fmt(v) + ' stone when an age begins';
+    if (e.kind === 'startApprentice') return '+' + v + ' ' + e.target + ' when an age begins';
+    if (e.kind === 'multAll') return '+' + Math.round(v * 100) + '% to everything';
+    if (e.kind === 'discount') return Math.round(v * 100) + '% off every price';
+    if (e.kind === 'autoBuy') return 'the quarry buys the cheapest thing by itself';
+    if (e.kind === 'rhythmCap') return '+' + v + ' to the rhythm ceiling';
+    if (e.kind === 'digSpeed') return 'Paddy digs ' + Math.round(v * 100) + '% faster';
+    if (e.kind === 'spanBonus') return '+' + Math.round(v * 100) + '% quarry kickback per span';
+    return e.kind;
+  }
+
+  var metaSig = '';
+
+  function buildMeta(host) {
+    var list = C.meta || [];
+    if (!list.length) {
+      host.innerHTML = '<div class="item"><div class="blurb">No runestone tree in this build.</div></div>';
+      return;
+    }
+    var lead = document.createElement('div');
+    lead.className = 'item';
+    lead.innerHTML =
+      '<div class="name">Runestones: ' + state.runes + '</div>' +
+      '<div class="blurb">Runestones survive the crossing. Spend them here, and every age after this one starts further along than the last.</div>';
+    host.appendChild(lead);
+    list.forEach(function (node) {
+      var lv = (state.meta || {})[node.id] || 0;
+      var chk = E.canBuyMeta(state, node.id);
+      var el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'node ' + (chk.ok ? 'afford' : '') + (node.max && lv >= node.max ? ' maxed' : '');
+      el.innerHTML =
+        '<div class="name">' + node.name + '<span class="lv">' + (lv > 0 ? '\u00d7' + lv : '') + (node.max ? ' / ' + node.max : '') + '</span></div>' +
+        '<div class="cost">' + (node.max && lv >= node.max ? 'kept' : chk.cost + '<small>runestones</small>') + '</div>' +
+        '<div class="blurb">' + node.blurb + '</div>' +
+        '<div class="effect">' + effectLine(node) + '</div>';
+      el.onclick = function () {
+        var res = E.buyMeta(state, node.id);
+        if (res.ok) {
+          toast(node.name + ' kept \u2014 ' + effectLine(node));
+          renderAll(true);
+        }
+      };
+      host.appendChild(el);
+      rows.push({ el: el, kind: 'meta', id: node.id, node: node });
+    });
+    metaSig = metaSignature();
+  }
+
+  function metaSignature() {
+    var sig = String(state.runes);
+    for (var k in state.meta || {}) sig += k + state.meta[k];
+    return sig;
+  }
+
+  function renderMetaRows() {
+    if (metaSig !== metaSignature()) buildShop('meta', true);
   }
 
   /* ----------------------------------------------------------------- spans */
