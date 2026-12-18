@@ -1,0 +1,14 @@
+{
+  "name": "bridgewright",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A fantasy clicker about raising a bridge across the Rift. Open index.html.",
+  "scripts": {
+    "test": "node tests/run_tests.js",
+    "test:ui": "node tests/ui_smoke.js",
+    "playtest": "node tools/playtest.js"
+  },
+  "devDependencies": {
+    "jsdom": "^24.0.0"
+  }
+}
