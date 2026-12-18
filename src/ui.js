@@ -438,17 +438,12 @@
 
   function effectText(item, kind) {
     if (item.effect === 'rhythm') return 'rhythm holds longer';
-    if (kind === 'runes' && item.mult) {
-      var names0 = { click: 'per strike', stone: 'stone/sec', auto: 'idle strikes', all: 'everything' };
-      var out0 = [];
-      for (var k0 in item.mult) out0.push('+' + Math.round((item.mult[k0] - 1) * 100) + '% ' + names0[k0]);
-      return out0.join('  \u00b7  ') + (item.max && item.max > 1 ? '  per level' : '');
-    }
     if (kind === 'apprentices') return '+' + trim(String(item.rate)) + ' stone/sec each';
     if (!item.mult) return '';
-    var names = { click: 'per strike', stone: 'stone/sec', all: 'everything' };
+    // one table for both racks: a new bonus kind must never render as "undefined"
+    var names = { click: 'per strike', stone: 'stone/sec', auto: 'idle strikes', all: 'everything' };
     var out = [];
-    for (var k in item.mult) out.push('+' + Math.round((item.mult[k] - 1) * 100) + '% ' + names[k]);
+    for (var k in item.mult) out.push('+' + Math.round((item.mult[k] - 1) * 100) + '% ' + (names[k] || k));
     return out.join('  \u00b7  ') + (item.max && item.max > 1 ? '  per level' : '');
   }
 
@@ -589,7 +584,7 @@
       el.innerHTML =
         '<div class="title"><div><div class="name">' + w.name + '</div>' +
         '<div class="span">' + w.span + ' \u00b7 surcharge +' + Math.round((w.surcharge - 1) * 100) + '%</div></div>' +
-        (built ? '<div class="grade ' + built.grade + '">' + built.grade + '</div>' : '<div class="cost" data-cost>' + fmt(E.workBudget(w, w.surcharge)) + '</div>') +
+        (built ? '<div class="grade ' + built.grade + '">' + built.grade + '</div>' : '<div class="cost" data-cost>' + fmt(E.workBudget(w, w.surcharge, E.riftFactor(state))) + '</div>') +
         '</div>' +
         '<div class="survey">' + w.survey + '</div>' +
         '<div class="foot"><div class="span">' +
@@ -625,11 +620,11 @@
       }
       var costEl = el.querySelector('[data-cost]');
       if (costEl) {
-        var cost = E.workBudget(w, w.surcharge);
+        var cost = E.workBudget(w, w.surcharge, E.riftFactor(state));
         costEl.textContent = fmt(cost);
         el.classList.toggle('afford', state.stone >= cost);
         var btn = el.querySelector('[data-raise]');
-        if (btn) btn.disabled = state.stone < E.workBudget(w, 0.6);
+        if (btn) btn.disabled = state.stone < E.workBudget(w, 0.6, E.riftFactor(state));
       }
     });
   }
@@ -742,7 +737,7 @@
     var w = allocState.work;
     var eff = E.capacityOf(w, allocState, allocState.budget);
     var grade = E.gradeFor(eff);
-    var spend = E.workBudget(w, allocState.budget);
+    var spend = E.workBudget(w, allocState.budget, E.riftFactor(state));
     q('budget-val').textContent = Math.round(allocState.budget * 100) + '%';
     q('eff').textContent = pct(eff);
     q('grade').textContent = grade.id;

@@ -41,6 +41,14 @@
     meta: (more.meta || []).length,
   };
 
+  // the racks are one progression, so they read in price order whatever order
+  // the packs were authored in
+  ['apprentices', 'tools', 'runes'].forEach(function (kind) {
+    var list = C[kind];
+    if (!list) return;
+    list.sort(function (a, b) { return a.cost - b.cost; });
+  });
+
   global.RCE_CONTENT = C;
   if (typeof module !== 'undefined' && module.exports) module.exports = C;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

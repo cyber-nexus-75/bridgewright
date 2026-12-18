@@ -275,6 +275,25 @@ function survey(w) {
     await wait(250);
     ok(text(fdoc, '#auto-state') === 'self-buying', 'the auto-buyer switches the quarry to self-buying');
   }
+  // every card's effect line must read as words, never as "+40% undefined"
+  var jargon = [];
+  var tabs = ['apprentices', 'tools', 'runes'];
+  for (var ti = 0; ti < tabs.length; ti++) {
+    click(fdoc, '#tabs button[data-tab="' + tabs[ti] + '"]');
+    await wait(120);
+    var cards = fdoc.querySelectorAll('#shop .item');
+    for (var ci = 0; ci < cards.length; ci++) {
+      var words = cards[ci].textContent;
+      if (words.indexOf('undefined') >= 0 || words.indexOf('NaN') >= 0) jargon.push(tabs[ti] + ' card ' + ci + ': ' + words.replace(/\s+/g, ' ').slice(0, 60));
+    }
+  }
+  ok(jargon.length === 0, 'no card reads undefined or NaN on any rack', jargon.join(' | '));
+
+  click(fdoc, '#tabs button[data-tab="tools"]');
+  await wait(120);
+  var toolCards = fdoc.querySelectorAll('#shop .item');
+  ok(toolCards.length === RCE_CONTENT.tools.length, 'the tools rack shows all ' + RCE_CONTENT.tools.length + ' tools');
+
   ok(f.errors.length === 0, 'no uncaught errors in the firehose tabs', f.errors.join('; '));
 
   /* ---------------------------------------------------------------- */

@@ -34,6 +34,11 @@
   var AUTO_BUY_PERIOD = 0.6; // seconds between automatic purchases, once unlocked
   var DISCOUNT_CAP = 0.6; // no rune may make the whole game free
   var DIG_SPEED_CAP = 0.7;
+  // The Rift gets wider every time you cross it. Without this the fixed span
+  // ladder goes stale: runestones alone multiply income by ~2.4 a crossing, so
+  // by age five every span is pocket change. Each age asks for this much more
+  // concrete than the last, which keeps an age in the minutes you can feel.
+  var RIFT_GROWTH = 2.6;
 
   function createState(seed) {
     return {
@@ -78,6 +83,7 @@
   function mapOf(list) {
     var c = C();
     if (list === c.tools) return 'tools';
+    if (list === c.runes) return 'runesBought';
     if (list === c.apprentices) return 'apprentices';
     return 'apprentices';
   }
@@ -100,7 +106,14 @@
 
   function rhythmCap(state) {
     var c = C();
-    var lv = level(state.tools, 'rhythm');
+    var lv = 0;
+    var racks = [c.tools, c.runes];
+    for (var r = 0; r < racks.length; r++) {
+      var list = racks[r] || [];
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].effect === 'rhythm') lv += level(state[mapOf(list)], list[i].id);
+      }
+    }
     return RHYTHM_BASE_CAP + lv * RHYTHM_CAP_PER_LEVEL;
   }
 
@@ -161,10 +174,17 @@
   function derive(state) {
     var c = C();
     var meta = metaEffects(state);
-    var clickMult = effectSum(c.tools, state, 'click');
-    var stoneMult = effectSum(c.tools, state, 'stone');
-    var autoMult = effectSum(c.tools, state, 'auto');
-    var allMult = effectSum(c.tools, state, 'all');
+    // both racks of cards pay into the same ledger, so sum them together
+    var racks = [c.tools, c.runes || []];
+    function sumBoth(key) {
+      var total = 1;
+      for (var r = 0; r < racks.length; r++) total *= effectSum(racks[r], state, key);
+      return total;
+    }
+    var clickMult = sumBoth('click');
+    var stoneMult = sumBoth('stone');
+    var autoMult = sumBoth('auto');
+    var allMult = sumBoth('all');
 
     var workBonus = 0;
     for (var i = 0; i < c.works.length; i++) {
@@ -238,7 +258,7 @@
     if (!item) return { ok: false, why: 'no such thing' };
     var lv = level(state[mapName(kind)], id);
     if (item.max && lv >= item.max) return { ok: false, why: 'maxed', cost: 0, item: item };
-    var cost = priceOf(item, lv, discountOf(state));
+    var cost = priceOf(item, lv, discountOf(state)) * (kind === 'works' ? riftFactor(state) : 1);
     return { ok: state.stone >= cost, why: state.stone >= cost ? '' : 'stone', cost: cost, item: item };
   }
 
@@ -359,9 +379,14 @@
     return grades[grades.length - 1];
   }
 
-  function workBudget(work, mult) {
+  /** How much wider the Rift is than it was in age one. */
+  function riftFactor(state) {
+    return Math.pow(RIFT_GROWTH, Math.max(0, (state.age || 1) - 1));
+  }
+
+  function workBudget(work, mult, scale) {
     var clamped = clamp(mult, 0.6, 2.5);
-    return Math.max(1, Math.round(work.cost * clamped));
+    return Math.max(1, Math.round(work.cost * clamped * (scale || 1)));
   }
 
   /**
@@ -392,7 +417,7 @@
     var work = findItem(c, 'works', workId);
     if (!work) return { ok: false, why: 'no such span' };
     if (state.works[workId]) return { ok: false, why: 'already built this age' };
-    var spend = workBudget(work, mult);
+    var spend = workBudget(work, mult, riftFactor(state));
     if (state.stone < spend) return { ok: false, why: 'stone', need: spend - state.stone };
 
     var eff = capacityOf(work, split, mult);
@@ -566,6 +591,7 @@
     dig: dig,
     build: build,
     workBudget: workBudget,
+    riftFactor: riftFactor,
     capacityOf: capacityOf,
     gradeFor: gradeFor,
     findItem: findItem,
@@ -583,6 +609,7 @@
       rhythmCap: RHYTHM_BASE_CAP,
       autoRate: AUTO_RATE,
       metaGrowth: META_GROWTH,
+      riftGrowth: RIFT_GROWTH,
       autoBuyPeriod: AUTO_BUY_PERIOD,
       spanStoneBonus: SPAN_STONE_BONUS,
       digCooldown: DIG_COOLDOWN,

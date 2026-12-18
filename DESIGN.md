@@ -88,10 +88,10 @@ for the next span, striking only for two minutes):
 
 | | |
 |---|---|
-| first span | 2.9 min |
-| five spans | 11.5 min |
-| ten spans / far shore | 23.5 min |
-| age 2 / 3 / 4 | ~12 / ~9 / ~7 min |
+| first span | 1.6 min |
+| five spans | 6.5 min |
+| ten spans / far shore | 11.1 min |
+| ages 2 to 10 | 5.0, 4.0, 4.0, 4.3, 4.5, 4.5, 5.0, 5.5, 5.7 min |
 
 The firehose was audited separately, with `tools/cadence.js` counting *every*
 purchase and every pause, because "lots of upgrades" is a claim about gaps and not
@@ -100,9 +100,9 @@ about card count:
 | | before the packs | after |
 |---|---|---|
 | purchasable cards | 16 | 62 (+30 rites, +12 tree nodes) |
-| purchases in 20 minutes | ~40 | 264 (13/min) |
+| purchases in 20 minutes | ~40 | 748 |
 | minutes with nothing affordable | 12 of 20 | **0 of 20** |
-| longest drought | 43.5 s | 35 s |
+| longest drought | 43.5 s | 34 s |
 
 Every one of the remaining pauses ends on a span purchase, which means the shop
 never ran dry — the bot was saving. That distinction is the whole point: a drought
@@ -113,6 +113,23 @@ The cost ladder was set from the measured income curve rather than invented: eac
 span costs roughly two minutes of what the quarry was producing at the point it
 was expected to be affordable. Age one is deliberately long, because age one is
 the only time the crossing is unknown.
+
+## The Rift had to widen
+
+Wiring the rune rack into the ledger — it had been bought and *displayed* but never
+summed, a bug the items pack found — exposed a balance failure that the old, quieter
+numbers had been hiding: with runes finally multiplying, a crossing paid about 2.5x
+income while the span ladder stayed a fixed list of stone prices. The measured
+result was **seventeen crossings in thirty-nine minutes**, ages collapsing to ninety
+seconds, the entire bridge reduced to pocket change by age five. Fast is the brief;
+degenerate is not.
+
+So the Rift widens: every crossing multiplies the concrete each span asks for by
+**2.6**, threaded through `workBudget` so the budget slider, the card price and the
+raise check all price the same wall. 2.6 against ~2.5 of rune income per crossing is
+deliberately a hair above parity, which is why the ages converge on five minutes and
+then *very* slowly lengthen instead of shrinking to nothing. Age one is untouched
+(`riftFactor` is 1), so the drawing still matches the ladder a player learns.
 
 ## Why the tree lives on runestones, not on a second currency
 
@@ -174,3 +191,6 @@ which is the argument for the smoke test running the real page.
   one currency and a measured ladder; later ages inflate with runestones.
 - The bot cannot tell you whether the *prose* is funny, only that it renders and
   that a rite's text matches the number that fired it.
+- Balance is measured, not proved. The 2.6 rift growth is tuned to the current
+  packs; a future pack that adds a stronger multiplier will need it re-measured,
+  which is what `tools/cadence.js` and `playtest --cross` are for.

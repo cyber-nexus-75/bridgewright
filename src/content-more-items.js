@@ -122,7 +122,7 @@
       {
         id: 'plumbline',
         name: 'Plumb Line of the Patient',
-        cost: 9e4,
+        cost: 8e4,
         growth: 2.1,
         max: 4,
         mult: { click: 1.2 },

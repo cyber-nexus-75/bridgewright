@@ -393,6 +393,77 @@ var cappedBuy = E.buyN(cappedState, 'runes', cappedRune.id, 10);
 ok(cappedBuy.bought === cappedRune.max, 'a capped rune stops at its cap, however rich the yard', cappedBuy.bought + ' of ' + cappedRune.max);
 ok(!E.canBuy(cappedState, 'runes', cappedRune.id).ok, 'and then refuses further levels');
 
+describe('The rune rack and the rhythm line');
+
+var naked = fresh(3050);
+var dressed = fresh(3050);
+// one worker on each side, so production has something to multiply
+naked.apprentices[C.apprentices[0].id] = 1;
+dressed.apprentices[C.apprentices[0].id] = 1;
+for (var ri = 0; ri < C.runes.length; ri++) {
+  var rune = C.runes[ri];
+  for (var rl = 0; rl < (rune.max || 1); rl++) dressed.runesBought[rune.id] = (dressed.runesBought[rune.id] || 0) + 1;
+}
+var bare = E.derive(naked);
+var full = E.derive(dressed);
+ok(full.mult.click > bare.mult.click, 'runes bought on the rack raise the strike', bare.mult.click + ' -> ' + full.mult.click);
+ok(full.mult.stone > bare.mult.stone, 'and the quarry');
+ok(full.mult.auto > bare.mult.auto, 'and the idle strikes');
+ok(full.mult.all > bare.mult.all, 'and everything else');
+ok(full.stonePerSec > bare.stonePerSec, 'so the ledger actually reads higher (' + Math.round(bare.stonePerSec) + ' -> ' + Math.round(full.stonePerSec) + ' a second)');
+
+var rhythmNaked = fresh(3051);
+var rhythmDressed = fresh(3051);
+ok(E.derive(rhythmNaked).rhythmCap === bare.rhythmCap, 'the rhythm cap starts at the bare value');
+var rhythmCards = C.tools.concat(C.runes).filter(function (it) { return it.effect === 'rhythm'; });
+ok(rhythmCards.length >= 2, 'more than one card promises a longer rhythm (' + rhythmCards.length + ')');
+var capBefore = E.derive(rhythmDressed).rhythmCap;
+for (var rc = 0; rc < rhythmCards.length; rc++) {
+  var card = rhythmCards[rc];
+  var rack = C.runes.indexOf(card) >= 0 ? rhythmDressed.runesBought : rhythmDressed.tools;
+  rack[card.id] = 1;
+}
+ok(E.derive(rhythmDressed).rhythmCap > capBefore, 'and every one of them lengthens it', capBefore + ' -> ' + E.derive(rhythmDressed).rhythmCap);
+
+describe('The Rift widens with every crossing');
+
+var age1 = fresh(3060);
+var age2 = fresh(3061);
+age2.age = 2;
+var age5 = fresh(3062);
+age5.age = 5;
+var w0 = C.works[0];
+var cost1 = E.workBudget(w0, w0.surcharge, E.riftFactor(age1));
+ok(cost1 === E.workBudget(w0, w0.surcharge), 'age one pays the drawn price');
+ok(E.workBudget(w0, w0.surcharge, E.riftFactor(age2)) > cost1, 'age two asks for more concrete');
+ok(E.workBudget(w0, w0.surcharge, E.riftFactor(age5)) > E.workBudget(w0, w0.surcharge, E.riftFactor(age2)),
+  'and age five asks for more again');
+ok(near(E.riftFactor(age5), Math.pow(E.CHECK.riftGrowth, 4), 1e-9), 'compounding at the stated growth');
+ok(E.riftFactor(age1) === 1, 'the first age is untouched, so the drawing still matches the ladder');
+
+var wideCost = E.workBudget(w0, w0.surcharge, E.riftFactor(age5));
+ok(E.workBudget(w0, 0.6, E.riftFactor(age5)) < wideCost && E.workBudget(w0, 2.5, E.riftFactor(age5)) > wideCost,
+  'the budget slider still spans the price it is pricing');
+
+describe('The racks read in price order');
+
+['apprentices', 'tools', 'runes'].forEach(function (kind) {
+  var sorted = true;
+  for (var i = 1; i < C[kind].length; i++) if (C[kind][i].cost < C[kind][i - 1].cost) sorted = false;
+  ok(sorted, 'the ' + kind + ' rack is sorted by price, cheapest first');
+});
+
+ok(C.apprentices.length === 20 && C.tools.length === 20 && C.runes.length === 10,
+  'the shop is 20 apprentices, 20 tools and 10 runes', C.apprentices.length + '/' + C.tools.length + '/' + C.runes.length);
+
+var kinds = {};
+C.tools.concat(C.runes).forEach(function (it) {
+  if (!it.mult) return;
+  for (var k in it.mult) kinds[k] = (kinds[k] || 0) + 1;
+});
+ok(kinds.click > 0 && kinds.stone > 0 && kinds.auto > 0 && kinds.all > 0,
+  'every bonus kind is used by at least one card', JSON.stringify(kinds));
+
 describe('The runestone tree');
 
 var node = null;

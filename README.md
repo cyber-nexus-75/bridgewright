@@ -53,7 +53,9 @@ STRIKE ──▶ stone ──▶ apprentices ──▶ more stone
   everything more than three times faster.
 - **Cross the Rift** when the bridge touches the far shore: two runestones plus
   one for every span you graded A or better, each worth **+8% forever**. Grading
-  well is literally what the next age is built on.
+  well is literally what the next age is built on. The Rift also **widens**: each
+  age asks for about 2.6 times the concrete of the last, so the ladder is never
+  pocket change and an age stays a few minutes you can feel.
 - **The runestone tree** spends those runestones on twelve permanent nodes:
   a levy that hands a new age a starting purse, apprentices already hired on the
   first morning, load paths and signing hands that raise everything, trade terms
@@ -76,10 +78,9 @@ plus ten spans, and it is built so the ledger never closes:
 - **Rites** — thirty of them, earned without shopping (first blood, a thousand
   blows, a span at A+, Paddy's tenth dig). Each is a small permanent bonus and
   each one shows up in the codex when it lands.
-- Measured over a 20-minute age with a bot that reads no prose: **264 purchases**,
-  about **13 a minute**, **zero** minutes with nothing affordable, and the longest
-  pause **35 seconds** — which is the bot saving for a span, not the shop running
-  dry.
+- Measured over a 20-minute run with a bot that reads no prose: **748 purchases**,
+  **zero** minutes with nothing affordable, and the longest pause **34 seconds** —
+  which is the bot saving for a span, not the shop running dry.
 
 Keyboard: **space** strikes, **P** sends Paddy digging, **H** help, **Esc** closes
 a sheet.
@@ -123,16 +124,17 @@ prose is slower):
 
 | Age 1 | time |
 |---|---|
-| 10 stone/second | 0.5 m |
-| The First Plank | 2.9 m |
-| five spans | 11.5 m |
-| 1,000 stone/second | 7.7 m |
-| The Far Shore, reached | 23.5 m |
-| 1,000,000 stone/second | 22.6 m |
+| The First Plank | 1.6 m |
+| five spans | 6.5 m |
+| 1,000,000 stone/second | 10.6 m |
+| The Far Shore, reached | 11.1 m |
 
-Then ages two, three and four land at about 12, 9 and 7 minutes as runestones and
-the tree stack — and a developed tree opens a new age with a purse, apprentices
-already hired and a dozen things instantly affordable.
+Then the crossing settles into a rhythm instead of collapsing: ages two through
+eleven land at about **5.0, 4.0, 4.0, 4.3, 4.5, 4.5, 5.0, 5.5, 5.7** minutes. Each
+crossing pays ~2.5x income in runestones and each age asks ~2.6x the concrete, so
+the loop holds a steady few minutes rather than either stalling or turning into a
+click. A developed tree opens a new age with a purse, apprentices already hired
+and a dozen things instantly affordable.
 
 ## Layout
 
